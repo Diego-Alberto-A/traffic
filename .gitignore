@@ -1,0 +1,50 @@
+# Generated binaries and build output
+executables/
+build/
+bin/
+obj/
+*.exe
+*.out
+*.o
+*.a
+*.lib
+*.dll
+*.exp
+*.ilk
+*.pdb
+
+# Compiler-generated files
+*.d
+*.gcda
+*.gcno
+*.gcov
+
+# CMake output
+CMakeCache.txt
+CMakeFiles/
+cmake-build-*/
+Makefile
+compile_commands.json
+
+# Visual Studio output
+.vs/
+Debug/
+Release/
+x64/
+x86/
+
+# VS Code local state
+.vscode/*.log
+.vscode/ipch/
+.vscode/browse.vc.db*
+
+# OS files
+.DS_Store
+Thumbs.db
+Desktop.ini
+
+# Temporary files
+*.tmp
+*.temp
+*.swp
+*~

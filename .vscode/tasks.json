@@ -1,0 +1,38 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Build SDL3 Project",
+      "type": "shell",
+      "command": "g++",
+      "args": [
+        "${file}",
+
+        "engine_3d.cpp",
+        "game_logic.cpp",
+        "models.cpp",
+        "math_functions.cpp",
+        "renderer_handler.cpp",
+
+        "external/stb_image.cpp",
+        "external/glad.c",
+
+        "-std=c++20",
+
+        "-Iinclude",
+        "-I.",
+
+        "-Llib",
+        "-lSDL3",
+        "-lopengl32",
+
+        "-o",
+        "executables/${fileBasenameNoExtension}"
+      ],
+      "group": {
+        "kind": "build",
+        "isDefault": true
+      }
+    }
+  ]
+}
