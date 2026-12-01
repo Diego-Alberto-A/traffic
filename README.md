@@ -1,6 +1,6 @@
 # Shell3D
 
-A small C++20 engine using SDL3 and OpenGL 3.3. Both examples retain their existing movement, camera, collision solver, lighting, and interaction zones.
+A C++20 engine using SDL3 and OpenGL 3.3, with a 50-agent Python traffic simulation.
 
 ## Explicit model matrices
 
@@ -47,52 +47,38 @@ object.playing = false;                    // Pause at current pose.
 object.stop_animation();                   // Restore bind pose.
 ```
 
-Both examples play the first clip if their character GLB contains one. The migrated original characters are static, so they remain static. `tests/fixtures/rigged.glb` is an original two-joint, four-clip asset for testing animation.
+The engine demo plays the first clip if its model contains one.
 
 The renderer deliberately retains the original ambient/directional lighting. Full metallic/roughness PBR, normal maps, morph targets, more than four joint influences, compressed geometry, and required glTF extensions are outside this change. Unsupported geometry/animation features produce explicit errors. Transparent primitives are blended in scene order, without depth sorting.
 
 Map collision is generated from the active scene's static triangles with node transforms applied. The examples keep the map instance's model matrix at identity, as before. Animated/skinned collision and moving map instances are not implemented.
 
-`assets/maps/` and `assets/characters/` contain all 26 migrated GLBs. Maps and `tsuru` embed their textures. Other characters reference the shared `assets/textures/character_atlas.png` to avoid copying the large atlas into every GLB. Keep those relative folders together. Only requested assets are loaded by each example.
+The traffic simulation uses the supplied street map, seven car models and the traffic-light model.
 
 ## Examples and controls
 
-- `main.cpp`: the current `atl` map and `tsuru` character.
-- `main2.cpp`: the existing `scene6` map, `capyaqua` character, and difficulty sign.
+- `main.exe` runs the traffic simulation. Use WASD to pan, the arrow keys to orbit, and the mouse wheel to zoom. Click the slider to change the simulation speed. Use Space or the Pause button to pause and resume.
+- `main.exe --demo` opens the `atl` map and `tsuru` character.
 
 WASD moves relative to the camera. Arrow keys rotate the camera, the wheel changes distance, Space jumps, Shift sprints, R resets, and E prints position. Interaction zones and mouse handling remain in `game_logic.cpp`.
 
 ## Build
 
-Run from the repository root. The existing VS Code **Build SDL3 Project** task builds the active example and includes the new importer and animation source files. The compiler needs SDL3 headers/libraries on its search paths.
+Double-click `run.cmd` to start the simulator. It builds `main.exe` the first time. The existing VS Code **Build SDL3 Project** task can also build `main.cpp`.
 
 ```powershell
 g++ main.cpp engine_3d.cpp game_logic.cpp models.cpp glb_reader.cpp animation.cpp math_functions.cpp renderer_handler.cpp external/stb_image.cpp external/glad.c -std=c++20 -O2 -Wall -Wextra -Iinclude -I. -lSDL3 -lopengl32 -o executables/main.exe
 ./executables/main.exe
 ```
 
-Replace `main.cpp`/`main.exe` with `main2.cpp`/`main2.exe` for the second example. On Windows, SDL3 and the MinGW runtime DLLs must be on PATH, as in the existing development setup. `tools/build_and_test.ps1` builds both examples and runs the regression checks.
-
-## Verification
-
-```powershell
-./tools/build_and_test.ps1
-```
-
-This regenerates the deterministic GLB fixtures, builds both examples and the tests, imports every migrated asset, tests transforms and animation interpolation, and checks malformed files. A real OpenGL test compares GPU skinning against independently deformed CPU geometry and checks that animation changes the rendered pixels. Both example executables then render 120 frames and close normally with OpenGL error checking enabled.
-
-```powershell
-./executables/main.exe --smoke-test 120
-./executables/main2.exe --smoke-test 120
-```
-
-Screenshots from the skinning regression are written to ignored `build/rig_bind_pose.ppm` and `build/rig_animated.ppm`. The offline migration helper in `tools/convert_obj_to_glb.py` can convert copies of the former asset layout. It is not used by the engine.
+On Windows, put SDL3, the MinGW runtime, and the MinGW Python runtime (`libpython3.dll`) on PATH. The launcher also searches the default MinGW64 installation.
 
 ## Source layout
 
 | File | Responsibility |
 | --- | --- |
-| `main.cpp`, `main2.cpp` | Existing examples and simulation/render loops |
+| `main.cpp` | Application entry point and render loop |
+| `connection.cpp`, `traffic_simulation.py` | Python bridge, traffic scene and agent simulation |
 | `math_functions.cpp/.h` | Vector/matrix math and explicit object transforms |
 | `glb_reader.cpp`, `glb_json.h` | GLB 2.0 parsing, validation, and CPU asset loading |
 | `models.cpp/.h` | Asset/instance structures, GPU upload, and cleanup |
@@ -100,4 +86,3 @@ Screenshots from the skinning regression are written to ignored `build/rig_bind_
 | `renderer_handler.cpp/.h`, `shaders/` | Indexed rendering, GPU skinning, and overlay |
 | `engine_3d.cpp/.h` | SDL/OpenGL setup and timing |
 | `game_logic.cpp/.h` | Existing input, player collision, and camera behavior |
-| `tests/`, `tools/` | Regression checks, fixtures, build and migration helpers |
