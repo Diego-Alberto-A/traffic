@@ -6,13 +6,12 @@
 #include "renderer_handler.h"
 
 #include <iostream>
+#include <stdexcept>
 
 window_context init(int initial_width, int initial_height, const char* window_title) {
     window_context context;
 
-    if (!SDL_Init(SDL_INIT_VIDEO)) {
-        std::cerr << "SDL_Init failed: " << SDL_GetError() << "\n";
-    }
+    if (!SDL_Init(SDL_INIT_VIDEO)) throw std::runtime_error(SDL_GetError());
 
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
@@ -30,31 +29,15 @@ window_context init(int initial_width, int initial_height, const char* window_ti
     );
 
     if (!context.window) {
-        std::cerr << "SDL_CreateWindow failed: " << SDL_GetError() << "\n";
-        SDL_Quit();
+        std::string error=SDL_GetError(); SDL_Quit(); throw std::runtime_error(error);
     }
-
-    context.gl_context = SDL_GL_CreateContext(context.window);
-
-    if (!context.gl_context) {
-        std::cerr << "SDL_GL_CreateContext failed: " << SDL_GetError() << "\n";
-
-        SDL_DestroyWindow(context.window);
-        SDL_Quit();
-
-        specific_cleanup();
-    }
-
-    if (!SDL_GL_MakeCurrent(context.window, context.gl_context)) {
-        std::cerr << "MakeCurrent failed: " << SDL_GetError() << "\n";
-
-        specific_cleanup();
-    }
-
-    if (!gladLoadGL((GLADloadfunc)SDL_GL_GetProcAddress)) {
-        std::cerr << "GLAD initialize failed.\n";
-
-        specific_cleanup();
+    context.gl_context=SDL_GL_CreateContext(context.window);
+    if (!context.gl_context || !SDL_GL_MakeCurrent(context.window,context.gl_context) ||
+        !gladLoadGL((GLADloadfunc)SDL_GL_GetProcAddress)) {
+        std::string error=SDL_GetError();
+        if (context.gl_context) SDL_GL_DestroyContext(context.gl_context);
+        SDL_DestroyWindow(context.window); SDL_Quit();
+        throw std::runtime_error("OpenGL initialization failed: " + error);
     }
 
     // try disabling vsync so our FPS limiter is in control
@@ -146,17 +129,10 @@ void sync_frame(const timing_context& timing){
     }
 }
 
-void specific_cleanup(){
-    std::cout << "fuckass\n";
-}
-
-void cleanup(renderer_resources& current_renderer, window_context& context){
+void cleanup(renderer_resources& current_renderer, window_context& context) {
     CleanUp(current_renderer);
-    std::cout << "fix this\n";
-
     SDL_GL_DestroyContext(context.gl_context);
     SDL_DestroyWindow(context.window);
     SDL_Quit();
-
-    std::cout<< "cleanup done";
+    context={};
 }

@@ -1,176 +1,89 @@
 #include "engine_3d.h"
-#include "renderer_handler.h"
-#include "models.h"
-#include "math_functions.h"
 #include "game_logic.h"
-
-#include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
-#include <glad/gl.h>
-
-#include "engine_3d.h"
-
 #include <iostream>
-#include <cmath>
+#include <stdexcept>
 #include <string>
 
 int main(int argc, char** argv) {
-    (void)argc; (void)argv;
+    window_context window{};
+    renderer_resources renderer{};
+    models_assets assets;
+    mesh_buffers fullscreen_quad{};
+    try {
+        // A bounded normal run for automated verification. No effect on interactive play.
+        int smoke_frames=0;
+        if (argc==3 && std::string(argv[1])=="--smoke-test") {
+            smoke_frames=std::stoi(argv[2]);
+            if (smoke_frames<=0) throw std::runtime_error("Smoke frame count must be positive");
+        } else if (argc!=1) throw std::runtime_error("Usage: EXAMPLE [--smoke-test frames]");
+        window=init(960,540,"stupid");
+        toggle_3d();
+        renderer=createRenderer();
+        assets=load_assets({"atl"}, {"tsuru"});
+        fullscreen_quad=create_screen_quad(true);
+        timing_context timing=timing_setup(window,60);
 
-    window_context window = init(960, 540, "stupid");
-    
-    toggle_3d();
+        player player;
+        camera camera;
+        player.intial_position={8.0f, 12.0f, 0.0f};
+        player.physical.bind(assets.characters.at("tsuru"));
+        player.physical.world_transform.position=player.intial_position;
+        player.physical.world_transform.scaling={0.8f,0.8f,0.8f};
+        // A GLB without clips stays in its bind pose. Rigged assets play their first clip.
+        if (!player.physical.asset->animations.empty()) player.physical.play_animation(0);
+        const model& map=assets.maps.at("atl");
+        model_instance map_object;
+        map_object.bind(map);
+        map_object.world_transform.update_model_matrix();
 
-    renderer_resources r_r = createRenderer();
+        camera.update_basis();
+        move_camera(camera,player,window);
+        bool running=true, inside_zone=false, clicked_positively=false, rejected=false;
+        int rendered_frames=0;
+        while (running) {
+            timing.starting_frame=SDL_GetTicksNS();
+            camera.yaw=normalize_angle(camera.yaw);
+            player.physical.world_transform.yaw=normalize_angle(player.physical.world_transform.yaw);
+            event_based_inputs(running,window,inside_zone,clicked_positively,rejected,camera.distance);
+            if (!running) break;
+            update_frame(timing);
+            while (timing.accumulator>=timing.dt) {
+                polling_based_inputs(player,camera,timing.dt);
+                move_player(player,map,timing.dt);
+                move_camera(camera,player,window);
+                player.physical.update_animation(timing.dt);
+                timing.accumulator-=timing.dt;
+            }
+            inside_zone=check_boundary(player,{8.57906f, 18.37f}, {-16.8612f, -7.44702f});
+            if (rejected && !inside_zone) rejected=false;
+            if (clicked_positively) running=false;
 
-    player player;
-    camera camera;
-
-    std::cout << "Flag melon\n";
-
-    models_assets assets = load_assets();
-    std::cout << "Flag strawberry\n";
-
-    timing_context timing = timing_setup(window, 60);
-
-    player.physical.skin = &assets.characters["capyaqua"];
-
-    std::cout << "Flag kiwi\n";
-
-    model map = assets.maps["main"];
-
-    bool running = true;
-    bool inside_zone = false;
-    bool clicked_positively = false;
-    bool rejected = false;
-    std::string nivel;
-
-    std::cout << "Flag banana\n";
-
-    std::vector<float> fullscreen_vertices = {
-        // pos              // normal        // uv
-        -1.0f, -1.0f, 0.0f, 0,0,1,          0.0f, 0.0f,
-        1.0f, -1.0f, 0.0f, 0,0,1,          1.0f, 0.0f,
-        1.0f,  1.0f, 0.0f, 0,0,1,          1.0f, 1.0f,
-
-        -1.0f, -1.0f, 0.0f, 0,0,1,          0.0f, 0.0f,
-        1.0f,  1.0f, 0.0f, 0,0,1,          1.0f, 1.0f,
-        -1.0f,  1.0f, 0.0f, 0,0,1,          0.0f, 1.0f
-    };
-
-    mesh_buffers fullscreen_buffer = createMesh(fullscreen_vertices, GL_STATIC_DRAW);
-
-    while (running) {
-
-        std::cout << "Flag apple\n";
-
-        timing.starting_frame = SDL_GetTicksNS();
-
-        camera.yaw = normalize_angle(camera.yaw);
-        player.yaw = normalize_angle(player.yaw);
-        
-        event_based_inputs(running, window, inside_zone, clicked_positively, rejected, camera.distance);
-
-        update_frame(timing);
-
-//
-
-        while (timing.accumulator >= timing.dt) {
-
-            std::cout << "Flag guava\n";
-
-            polling_based_inputs(player, camera, timing.dt);
-
-            move_player(player, map, timing.dt);
-
-            move_camera(camera, player, window);
-
-            timing.accumulator -= timing.dt;
-
+            glClearColor(0.06f,0.07f,0.09f,1.0f);
+            glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+            const mat4 view_projection=mult_ma(camera.proj,camera.view);
+            player.physical.world_transform.update_model_matrix(); // Explicit M = T * R * S.
+            Draw3D(renderer,map_object,view_projection);
+            Draw3D(renderer,player.physical,view_projection);
+            if (inside_zone && !rejected) DrawOverlay(renderer,fullscreen_quad,assets.characters.at("tsuru").images.at(0).id);
+            if (smoke_frames && glGetError()!=GL_NO_ERROR) throw std::runtime_error("OpenGL error during smoke test");
+            SDL_GL_SwapWindow(window.window);
+            ++rendered_frames;
+            if (smoke_frames && rendered_frames>=smoke_frames) running=false;
+            sync_frame(timing);
         }
-
-        inside_zone = check_boundary(player, {8.57906, 18.37}, {-16.8612, -7.44702});
-
-        if(rejected && !inside_zone) rejected = false;
-
-        if(clicked_positively) running = false;
-
-        // --
-        // Render
-        // --
-
-        glClearColor(0.06f, 0.07f, 0.09f, 1.0f);
-        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
-
-        glUseProgram(r_r.prog);
-        glUniform3f(r_r.u_light_dir, -0.4f, -1.0f, -0.2f);
-
-        std::cout << "shit111\n";
-
-        glActiveTexture(GL_TEXTURE0);
-        //glBindTexture(GL_TEXTURE_2D, map_texture.id);
-        
-        glUniform1i(glGetUniformLocation(r_r.prog,"uTexture"),0);
-
-        std::cout << "shit1\n";
-        
-
-        // map
-        mat4 model = identity_matrix();
-
-        /*glBindTexture(GL_TEXTURE_2D, pink.id);
-        Draw3D(r_r, model, proj, view, col_gpu);*/
-
-        glBindTexture(GL_TEXTURE_2D, assets.textures.at("main")->id);
-
-        std::cout << "shit1234\n";
-
-        Draw3D(r_r, model, camera.proj, camera.view, map.buffer);
-
-        std::cout << "shit133\n";
-
-
-        glBindTexture(GL_TEXTURE_2D, assets.textures.at("character_atlas")->id);
-        // mat4 model = mult_ma(translate(player.physical.position), scale(0.8f));
-        model = mult_ma(translate(player.physical.position), mult_ma(rotate_y(player.yaw), scale(0.8f)));
-        Draw3D(r_r, model, camera.proj, camera.view, player.physical.skin->buffer);
-
-        std::cout << "shit3421\n";
-
-        if (inside_zone && !rejected) {
-            glDisable(GL_DEPTH_TEST);
-
-            glEnable(GL_BLEND);
-            glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-
-            glBindTexture(GL_TEXTURE_2D, assets.textures.at("mensaje")->id);
-
-            mat4 screen = identity_matrix();
-
-            Draw3D(
-                r_r,
-                screen,
-                identity_matrix(),
-                identity_matrix(),
-                fullscreen_buffer
-            );
-
-            glDisable(GL_BLEND);
-
-            glEnable(GL_DEPTH_TEST);
+        if (smoke_frames) std::cout<<"Smoke test passed: "<<rendered_frames<<" frames, "<<map.collision_triangles.size()<<" collision triangles\n";
+        CleanUp(fullscreen_quad);
+        CleanUp(assets);
+        cleanup(renderer,window);
+        return 0;
+    } catch (const std::exception& error) {
+        std::cerr<<error.what()<<"\n";
+        if (window.gl_context) {
+            CleanUp(fullscreen_quad);
+            CleanUp(assets);
+            cleanup(renderer,window);
         }
-
-        SDL_GL_SwapWindow(window.window);
-
-        sync_frame(timing);
+        return 1;
     }
-
-    //CleanUp(cube_gpu);
-    /*CleanUp(col_gpu);
-    CleanUp(capy_gpu);
-    CleanUp(map_gpu);
-    CleanUp(r_r);
-
-    cleanup(r_r, window);*/
-    return 0;
 }

@@ -106,14 +106,14 @@ void polling_based_inputs(player& player, camera& camera, float dt)
 
     // debug
 
-    if(keys[SDL_SCANCODE_R]) player.physical.position = player.intial_position;
+    if(keys[SDL_SCANCODE_R]) player.physical.world_transform.position = player.intial_position;
 
     if (keys[SDL_SCANCODE_E])
     {
         std::cout
-            << "x: " << player.physical.position.x
-            << " y: " << player.physical.position.y
-            << " z: " << player.physical.position.z
+            << "x: " << player.physical.world_transform.position.x
+            << " y: " << player.physical.world_transform.position.y
+            << " z: " << player.physical.world_transform.position.z
             << "\n";
     }
 }
@@ -249,12 +249,12 @@ void move_player(player& player, const model& map, float dt)
 
         float step = pi * dt;
 
-        float delta = normalize_angle(target - player.yaw);
+        float delta = normalize_angle(target - player.physical.world_transform.yaw);
 
         if (std::fabs(delta) <= step)
-            player.yaw = target;
+            player.physical.world_transform.yaw = target;
         else
-            player.yaw += step * (delta > 0 ? 1.0f : -1.0f);
+            player.physical.world_transform.yaw += step * (delta > 0 ? 1.0f : -1.0f);
     }
 
     player.move = normalizado_vector(player.move);
@@ -268,26 +268,26 @@ void move_player(player& player, const model& map, float dt)
     disp.y = player.vel_y * dt;
 
     player.ci = collide_and_slide_capsuleish(
-        player.physical.position,
+        player.physical.world_transform.position,
         disp,
         player.radius,
         player.height,
-        map.mesh.tris
+        map.collision_triangles
     );
 
     if (player.ci.grounded && player.vel_y < 0.0f) player.vel_y = 0.0f;
     if (player.ci.ceiling && player.vel_y > 0.0f) player.vel_y = 0.0f;
 
-    if(player.physical.position.y < -100) player.physical.position = player.intial_position;
+    if(player.physical.world_transform.position.y < -100) player.physical.world_transform.position = player.intial_position;
 }
 
 void move_camera(camera& camera, const player& player, const window_context& window)
 {
     vec3f cam_back = basic_mult(camera.fwd, -camera.distance);
 
-    vec3f cam_pos = basic_add(player.physical.position, basic_add(cam_back, v3(0.0f, 5.0f, 0.0f)));
+    vec3f cam_pos = basic_add(player.physical.world_transform.position, basic_add(cam_back, v3(0.0f, 5.0f, 0.0f)));
 
-    vec3f cam_at = basic_add(player.physical.position, v3(0.0f, 1.0f, 0.0f));
+    vec3f cam_at = basic_add(player.physical.world_transform.position, v3(0.0f, 1.0f, 0.0f));
 
     float aspect = (window.window_height > 0) ? (float)window.window_width / (float)window.window_height : 1.0f;
 
@@ -307,8 +307,8 @@ bool check_boundary(
     float z_min = std::min(z_range.first, z_range.second);
     float z_max = std::max(z_range.first, z_range.second);
 
-    return player.physical.position.x >= x_min &&
-           player.physical.position.x <= x_max &&
-           player.physical.position.z >= z_min &&
-           player.physical.position.z <= z_max;
+    return player.physical.world_transform.position.x >= x_min &&
+           player.physical.world_transform.position.x <= x_max &&
+           player.physical.world_transform.position.z >= z_min &&
+           player.physical.world_transform.position.z <= z_max;
 }

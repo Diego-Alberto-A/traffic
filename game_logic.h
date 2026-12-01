@@ -4,12 +4,7 @@
 #include "models.h"
 #include "engine_3d.h"
 
-#include <string>
-
-struct entity {
-    vec3f position = v3(8.0f, 12.0f, 0.0f);
-    model* skin;
-};
+#include <utility>
 
 struct collide_info {
     bool hit = false;
@@ -19,14 +14,13 @@ struct collide_info {
 };
 
 struct player {
-    entity physical;
+    model_instance physical;
     
-    vec3f intial_position;
+    vec3f intial_position = {8.0f, 12.0f, 0.0f};
     vec3f move = v3(0,0,0);
 
     collide_info ci;
 
-    float yaw = 0.0f;
     float speed = 6.0f;
     float radius = 0.8f;
     float height = 1.0f;

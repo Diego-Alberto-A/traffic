@@ -1,18 +1,13 @@
 #include "math_functions.h"
+#include <stdexcept>
 
 #define pi 3.1415926
 
-/* 
-Matriz:
-​X del eje X | Y del eje X | Z del eje X | Posicion X
-X del eje Y | Y del eje Y | Z del eje Y | Posicion Y
-X del eje Z | Y del eje Z | Z del eje Z | Posicion Z
-    0​      |      0​      |       0​     |      1
-*/
+
 
 float vec3f::length() const
 {
-    return std::sqrt(x * x + y * y + z * z); // calculamos magnitud
+    return std::sqrt(x * x + y * y + z * z);
 }
 
 float vec3f::sqr_length() const
@@ -29,7 +24,7 @@ vec3f basic_add(vec3f a, vec3f b){
 }
 
 vec3f basic_sub(vec3f a, vec3f b){ 
-    return {a.x - b.x  ,  a.y - b.y  ,  a.z - b.z};; 
+    return {a.x - b.x  ,  a.y - b.y  ,  a.z - b.z};
 }
 
 vec3f basic_mult(vec3f a, float s){ 
@@ -83,17 +78,6 @@ mat4 translate(vec3f t) {
     return r;
 }
 
-mat4 scale(float s) {
-    mat4 r{};
-
-    r.m[0]=s; 
-    r.m[5]=s; 
-    r.m[10]=s; 
-    r.m[15]=1;
-
-    return r;
-}
-
 mat4 rotate_y(float a) {
     mat4 r = identity_matrix();
 
@@ -139,7 +123,7 @@ mat4 look_at(vec3f eye, vec3f at, vec3f up) {
 
 vec3f closest_point_on_triangle(vec3f p, vec3f a, vec3f b, vec3f c)
 {
-    // from "real-time collision detection" (christer ericson), pinche mamadas, nada mas por eso no salia
+    // Closest-point regions from Real-Time Collision Detection (Christer Ericson).
     vec3f ab = basic_sub(b,a);
     vec3f ac = basic_sub(c,a);
     vec3f ap = basic_sub(p,a);
@@ -170,7 +154,7 @@ vec3f closest_point_on_triangle(vec3f p, vec3f a, vec3f b, vec3f c)
         return basic_add(a, basic_mult(ac, w));
     }
 
-    float va = d3*d6 - d5*d4; // <- esta perra mamada resolvio todo
+    float va = d3*d6 - d5*d4;
     if (va <= 0.0f && (d4 - d3) >= 0.0f && (d5 - d6) >= 0.0f) {
         vec3f bc = basic_sub(c,b);
         float w = (d4 - d3) / ((d4 - d3) + (d5 - d6));
@@ -190,6 +174,52 @@ float normalize_angle(float a)
     return a - pi;
 }
 
-float clampf(float x, float a, float b) {
-    return std::max(a, std::min(b, x));
+mat4 scale(vec3f s) {
+    mat4 result = identity_matrix();
+    result.m[0] = s.x;
+    result.m[5] = s.y;
+    result.m[10] = s.z;
+    return result;
+}
+
+mat4 rotate_quaternion(const float* q) {
+    float norm = std::sqrt(q[0]*q[0]+q[1]*q[1]+q[2]*q[2]+q[3]*q[3]);
+    if (norm < 1e-12f) throw std::runtime_error("Zero-length rotation quaternion");
+    float x=q[0]/norm, y=q[1]/norm, z=q[2]/norm, w=q[3]/norm;
+    mat4 r = identity_matrix();
+    r.m[0]=1-2*(y*y+z*z); r.m[4]=2*(x*y-z*w); r.m[8]=2*(x*z+y*w);
+    r.m[1]=2*(x*y+z*w); r.m[5]=1-2*(x*x+z*z); r.m[9]=2*(y*z-x*w);
+    r.m[2]=2*(x*z-y*w); r.m[6]=2*(y*z+x*w); r.m[10]=1-2*(x*x+y*y);
+    return r;
+}
+
+vec3f transform_point(const mat4& m, vec3f p) {
+    return {m.m[0]*p.x+m.m[4]*p.y+m.m[8]*p.z+m.m[12],
+            m.m[1]*p.x+m.m[5]*p.y+m.m[9]*p.z+m.m[13],
+            m.m[2]*p.x+m.m[6]*p.y+m.m[10]*p.z+m.m[14]};
+}
+
+mat4 inverse_matrix(const mat4& matrix) {
+    double a[4][8]{};
+    for (int row=0; row<4; ++row) {
+        for (int col=0; col<4; ++col) a[row][col]=matrix.m[col*4+row];
+        a[row][row+4]=1;
+    }
+    for (int col=0; col<4; ++col) {
+        int pivot=col;
+        for (int row=col+1; row<4; ++row)
+            if (std::abs(a[row][col])>std::abs(a[pivot][col])) pivot=row;
+        if (std::abs(a[pivot][col])<1e-15) throw std::runtime_error("Singular transform matrix");
+        for (int k=0; k<8; ++k) std::swap(a[col][k],a[pivot][k]);
+        double divisor=a[col][col];
+        for (int k=0; k<8; ++k) a[col][k]/=divisor;
+        for (int row=0; row<4; ++row) if (row!=col) {
+            double factor=a[row][col];
+            for (int k=0; k<8; ++k) a[row][k]-=factor*a[col][k];
+        }
+    }
+    mat4 result{};
+    for (int row=0; row<4; ++row)
+        for (int col=0; col<4; ++col) result.m[col*4+row]=float(a[row][col+4]);
+    return result;
 }

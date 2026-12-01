@@ -32,12 +32,12 @@ struct camera {
     float yaw = 0.0f; // camera facing
     float pitch = 0.0f;
     float distance = 8.0f;
-    vec3f fwd;
-    vec3f rgt;
+    vec3f fwd = {0,0,1};
+    vec3f rgt = {1,0,0};
 
-    mat4 proj;
+    mat4 proj = identity_matrix();
     
-    mat4 view;
+    mat4 view = identity_matrix();
 
     void update_basis() {
         fwd = v3(
@@ -59,7 +59,5 @@ void update_frame(timing_context& timing);
 void sync_frame(const timing_context& timing);
 
 void toggle_3d();
-
-void specific_cleanup();
 
 void cleanup(renderer_resources& current_renderer, window_context& context);

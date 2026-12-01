@@ -48,3 +48,7 @@ Desktop.ini
 *.temp
 *.swp
 *~
+
+# Python asset/test helper caches
+__pycache__/
+*.py[cod]
