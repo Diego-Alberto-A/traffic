@@ -329,7 +329,6 @@ class Node:
 
 NODES, SPAWNS, PARKINGS, SIGNALS, CONNECTORS = build(Node)
 
-
 @cache
 def road_length(a, b):
     """Largo de la calle a -> b: la distancia en línea recta entre los dos nodos (m)."""
@@ -798,7 +797,7 @@ class Car:
 PARAMETERS = {
     "seed": 42,
     "dt": 1 / 60,               # segundos por paso
-    "n_cars": 50,
+    "n_cars": 100,
     "two_stop_cars": 2,         # cuántos carros visitan 2 estacionamientos (el resto, 1)
     "green_time": 12,           # semáforo: verde de cada calle (s)
     "all_red_time": 5,          # semáforo: todo en rojo entre turnos (s)
